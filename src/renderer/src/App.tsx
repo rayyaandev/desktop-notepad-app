@@ -3,6 +3,7 @@ import type { ClientPage, ClientSummary } from './types'
 import { EMPTY_FIELDS, EMPTY_ITEM } from './types'
 import Sidebar from './components/Sidebar'
 import ClientEditor from './components/ClientEditor'
+import templateBg from './assets/template.png'
 
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9)
@@ -16,76 +17,140 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function buildPdfHtml(client: ClientPage): string {
+/** Convert an image URL to a base64 data URL for embedding in PDF HTML */
+async function imageUrlToBase64(url: string): Promise<string> {
+  const res = await fetch(url)
+  const blob = await res.blob()
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = (): void => resolve(reader.result as string)
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
+/** Parse stored date to DD, MM, YYYY parts */
+function parseDateParts(date: string): { dd: string; mm: string; yyyy: string } {
+  let digits = date.replace(/\D/g, '')
+  const isoMatch = date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (isoMatch) digits = `${isoMatch[3]}${isoMatch[2]}${isoMatch[1]}`
+  return { dd: digits.slice(0, 2), mm: digits.slice(2, 4), yyyy: digits.slice(4, 8) }
+}
+
+function buildPdfHtml(client: ClientPage, templateBase64: string): string {
   const f = client.fields
-  const itemsHtml = client.items
-    .filter((item) => item.description || item.dimensions || item.quantity || item.value)
-    .map(
-      (item) => `<tr>
-      <td>${esc(item.description)}</td>
-      <td>${esc(item.dimensions)}</td>
-      <td style="text-align:center">${esc(item.quantity)}</td>
-      <td style="text-align:right">${esc(item.value)}</td>
-    </tr>`
-    )
-    .join('')
+  const { dd, mm, yyyy } = parseDateParts(f.date)
+
+  const goodsRowsHtml = Array.from({ length: 8 }, (_, i) => {
+    const item = client.items[i] || { description: '', dimensions: '', quantity: '', value: '' }
+    return `<div class="goods-row">
+      <span class="goods-desc">${esc(item.description)}</span>
+      <span class="goods-dim">${esc(item.dimensions)}</span>
+      <span class="goods-qty">${esc(item.quantity)}</span>
+      <span class="goods-val">${esc(item.value)}</span>
+    </div>`
+  }).join('')
 
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; padding: 20px; color: #1f2937; font-size: 11px; }
-  .header { text-align: center; font-size: 14px; font-weight: bold; border: 2px solid #333;
-    padding: 6px; margin-bottom: 10px; }
-  .row { display: flex; gap: 8px; margin-bottom: 6px; }
-  .field { flex: 1; }
-  .field.narrow { flex: 0.5; }
-  .field label { display: block; font-size: 8px; font-weight: bold; color: #6b7280; margin-bottom: 1px; }
-  .field .value { border: 1px solid #d1d5db; padding: 4px 6px; min-height: 22px; font-size: 11px; border-radius: 2px; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-  th, td { border: 1px solid #d1d5db; padding: 3px 6px; font-size: 10px; text-align: left; }
-  th { background: #f3f4f6; font-size: 8px; font-weight: bold; color: #6b7280; }
-  .totals { margin-top: 8px; }
-  .drawing-section { margin: 8px 0; }
-  .drawing-section label { display: block; font-size: 8px; font-weight: bold; color: #6b7280; margin-bottom: 3px; }
-  .drawing-section img { border: 1px solid #d1d5db; max-width: 100%; height: auto; }
+  @page { margin: 0; }
+  body { margin: 0; padding: 0; }
+  .page {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background-image: url('${templateBase64}');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    font-family: Arial, sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    color: #1f2937;
+  }
+  .f {
+    position: absolute;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 0 4px;
+    font-size: 18px;
+  }
+  .date-f { letter-spacing: 6px; text-align: center; }
+
+  /* Date: DD / MM / YYYY */
+  .date-dd   { top: 2.1%; left: 14.5%; width: 6%; }
+  .date-mm   { top: 2.1%; left: 22%; width: 6%; }
+  .date-yyyy { top: 2.1%; left: 29.5%; width: 11%; }
+  /* Row 1 */
+  .name       { top: 6.3%; left: 17%; width: 76%; }
+  /* Row 2 */
+  .profession { top: 10%; left: 17%; width: 31%; }
+  .taxid      { top: 10%; left: 54%; width: 16%; }
+  .taxoffice  { top: 10%; left: 75%; width: 18%; }
+  /* Row 3 */
+  .city       { top: 14%; left: 13%; width: 23%; }
+  .address    { top: 14%; left: 47%; width: 29%; }
+  .floor      { top: 14%; left: 85%; width: 8%; }
+  /* Row 4 */
+  .telephone  { top: 17.8%; left: 17%; width: 15%; }
+  .mobile     { top: 17.8%; left: 40%; width: 24%; }
+  .email      { top: 17.8%; left: 71%; width: 22%; }
+  /* Goods */
+  .goods-area {
+    position: absolute;
+    top: 26%; left: 5%; width: 89%; height: 32%;
+    display: flex; flex-direction: column;
+  }
+  .goods-row {
+    display: flex; align-items: center;
+    height: 10.8%;
+    font-size: 20px; font-weight: 500;
+  }
+  .goods-desc { width: 68%; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .goods-dim  { width: 14%; padding: 0 6px; }
+  .goods-qty  { width: 7%; text-align: center; }
+  .goods-val  { width: 11%; text-align: right; padding: 0 6px; }
+  /* Bottom section */
+  .total    { top: 54.8%; left: 18%; width: 18%; }
+  .deposit  { top: 54.8%; left: 49%; width: 15%; }
+  .balance  { top: 54.8%; left: 77%; width: 17%; }
+  .payment  { top: 59.4%; left: 25.5%; width: 19.1%; }
+  .receipt  { top: 59.4%; left: 61.5%; font-size: 18px; }
+  .invoice  { top: 59.4%; left: 84.5%; font-size: 18px; }
+  .delivery { top: 63.8%; left: 25.5%; width: 69%; }
+  /* Drawing */
+  .drawing {
+    position: absolute;
+    top: 70%; left: 6%; width: 88%; height: 19%;
+    object-fit: contain;
+  }
 </style></head><body>
-  <div class="header">ΔΕΛΤΙΟ ΠΕΛΑΤΗ</div>
-  <div class="row">
-    <div class="field"><label>ΕΠΩΝΥΜΙΑ</label><div class="value">${esc(f.name)}</div></div>
-    <div class="field narrow"><label>ΗΜ/ΝΙΑ</label><div class="value">${esc(f.date)}</div></div>
-  </div>
-  <div class="row">
-    <div class="field"><label>ΕΠΑΓΓΕΛΜΑ</label><div class="value">${esc(f.profession)}</div></div>
-    <div class="field narrow"><label>ΑΦΜ</label><div class="value">${esc(f.taxId)}</div></div>
-    <div class="field narrow"><label>ΔΟΥ</label><div class="value">${esc(f.taxOffice)}</div></div>
-  </div>
-  <div class="row">
-    <div class="field narrow"><label>ΠΟΛΗ</label><div class="value">${esc(f.city)}</div></div>
-    <div class="field"><label>ΔΙΕΥΘΥΝΣΗ</label><div class="value">${esc(f.address)}</div></div>
-    <div class="field narrow"><label>ΟΡΟΦΟΣ</label><div class="value">${esc(f.floor)}</div></div>
-  </div>
-  <div class="row">
-    <div class="field"><label>ΤΗΛΕΦΩΝΟ</label><div class="value">${esc(f.telephone)}</div></div>
-    <div class="field"><label>ΚΙΝΗΤΟ</label><div class="value">${esc(f.mobile)}</div></div>
-    <div class="field"><label>EMAIL</label><div class="value">${esc(f.email)}</div></div>
-  </div>
-  <table>
-    <thead><tr>
-      <th>ΠΕΡΙΓΡΑΦΗ ΑΓΑΘΩΝ</th><th>ΔΙΑΣΤΑΣΕΙΣ</th><th>ΤΕΜ.</th><th>ΑΞΙΑ</th>
-    </tr></thead>
-    <tbody>${itemsHtml || '<tr><td colspan="4">&nbsp;</td></tr>'}</tbody>
-  </table>
-  <div class="row totals">
-    <div class="field"><label>ΣΥΝΟΛΙΚΗ ΑΞΙΑ</label><div class="value">${esc(f.totalValue)}</div></div>
-    <div class="field"><label>ΠΡΟΚΑΤΑΒΟΛΗ</label><div class="value">${esc(f.deposit)}</div></div>
-    <div class="field"><label>ΥΠΟΛΟΙΠΟ</label><div class="value">${esc(f.balance)}</div></div>
-  </div>
-  <div class="row">
-    <div class="field"><label>ΤΡΟΠΟΣ ΠΛΗΡΩΜΗΣ</label><div class="value">${esc(f.paymentMethod)}${f.receipt ? ' | ΑΠΟΔΕΙΞΗ' : ''}${f.invoice ? ' | ΤΙΜΟΛΟΓΙΟ' : ''}</div></div>
-    <div class="field"><label>ΧΡΟΝΟΣ ΠΑΡΑΔΟΣΗΣ</label><div class="value">${esc(f.deliveryTime)}</div></div>
-  </div>
-  ${client.drawing ? `<div class="drawing-section"><label>ΣΧΕΔΙΟ - ΠΕΡΙΓΡΑΦΗ</label><img src="${client.drawing}" /></div>` : ''}
+<div class="page">
+  <span class="f date-f date-dd">${esc(dd)}</span>
+  <span class="f date-f date-mm">${esc(mm)}</span>
+  <span class="f date-f date-yyyy">${esc(yyyy)}</span>
+  <span class="f name">${esc(f.name)}</span>
+  <span class="f profession">${esc(f.profession)}</span>
+  <span class="f taxid">${esc(f.taxId)}</span>
+  <span class="f taxoffice">${esc(f.taxOffice)}</span>
+  <span class="f city">${esc(f.city)}</span>
+  <span class="f address">${esc(f.address)}</span>
+  <span class="f floor">${esc(f.floor)}</span>
+  <span class="f telephone">${esc(f.telephone)}</span>
+  <span class="f mobile">${esc(f.mobile)}</span>
+  <span class="f email">${esc(f.email)}</span>
+  <div class="goods-area">${goodsRowsHtml}</div>
+  <span class="f total">${esc(f.totalValue)}</span>
+  <span class="f deposit">${esc(f.deposit)}</span>
+  <span class="f balance">${esc(f.balance)}</span>
+  <span class="f payment">${esc(f.paymentMethod)}</span>
+  <span class="f receipt">${f.receipt ? '✓' : ''}</span>
+  <span class="f invoice">${f.invoice ? '✓' : ''}</span>
+  <span class="f delivery">${esc(f.deliveryTime)}</span>
+  ${client.drawing ? `<img class="drawing" src="${client.drawing}" />` : ''}
+</div>
 </body></html>`
 }
 
@@ -195,8 +260,12 @@ export default function App(): React.JSX.Element {
 
   const handleExportPDF = useCallback(async (): Promise<void> => {
     if (!currentClient) return
-    const html = buildPdfHtml(currentClient)
-    const success = await window.api.exportPDF(html)
+    const templateBase64 = await imageUrlToBase64(templateBg)
+    const html = buildPdfHtml(currentClient, templateBase64)
+    const { dd, mm, yyyy } = parseDateParts(currentClient.fields.date)
+    const clientName = currentClient.fields.name || 'Client'
+    const fileName = `${clientName}-${dd}-${mm}-${yyyy}.pdf`
+    const success = await window.api.exportPDF(html, fileName)
     if (success) showStatus('PDF exported')
   }, [currentClient])
 

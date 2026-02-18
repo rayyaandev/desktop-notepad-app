@@ -1,6 +1,26 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type { ClientPage, ClientFields, GoodsItem } from '../types'
 import { EMPTY_ITEM } from '../types'
+
+/** Convert stored date to DDMMYYYY digits string */
+function toDisplayDate(value: string): string {
+  // Already DDMMYYYY (8 digits, no dashes)
+  if (/^\d{8}$/.test(value)) return value
+  // Old format YYYY-MM-DD → DDMMYYYY
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (match) return `${match[3]}${match[2]}${match[1]}`
+  // Fallback: strip non-digits
+  return value.replace(/\D/g, '').slice(0, 8)
+}
+
+/** Extract DD, MM, YYYY segments from an 8-digit date string */
+function dateParts(digits: string): { dd: string; mm: string; yyyy: string } {
+  return {
+    dd: digits.slice(0, 2),
+    mm: digits.slice(2, 4),
+    yyyy: digits.slice(4, 8)
+  }
+}
 import DrawingCanvas from './DrawingCanvas'
 import templateBg from '../assets/template.png'
 
@@ -15,6 +35,10 @@ export default function ClientEditor({
   onChange,
   onExportPDF
 }: ClientEditorProps): React.JSX.Element {
+  const mmRef = useRef<HTMLInputElement>(null)
+  const yyyyRef = useRef<HTMLInputElement>(null)
+  const datePickerRef = useRef<HTMLInputElement>(null)
+
   const updateField = useCallback(
     (field: keyof ClientFields, value: string | boolean): void => {
       onChange({
@@ -51,16 +75,75 @@ export default function ClientEditor({
       </div>
 
       <div className="template-page" style={{ backgroundImage: `url(${templateBg})` }}>
-        {/* ΗΜ/ΝΙΑ - Date (DDMMYYYY) */}
-        <input
-          className="tpl-field tpl-date"
-          type="date"
-          maxLength={8}
-          value={client.fields.date}
-          onChange={(e) => {
-            updateField('date', e.target.value)
-          }}
-        />
+        {/* ΗΜ/ΝΙΑ - Date (DD/MM/YYYY) as 3 aligned inputs */}
+        {(() => {
+          const digits = toDisplayDate(client.fields.date)
+          const { dd, mm, yyyy } = dateParts(digits)
+
+          const handleDateChange = (
+            segment: 'dd' | 'mm' | 'yyyy',
+            raw: string,
+            maxLen: number,
+            nextRef?: React.RefObject<HTMLInputElement | null>
+          ): void => {
+            const val = raw.replace(/\D/g, '').slice(0, maxLen)
+            const parts = dateParts(digits)
+            parts[segment] = val
+            const combined = (parts.dd + parts.mm + parts.yyyy).slice(0, 8)
+            updateField('date', combined)
+            if (val.length === maxLen && nextRef?.current) {
+              nextRef.current.focus()
+            }
+          }
+
+          return (
+            <>
+              <input
+                className="tpl-field tpl-date-dd"
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                placeholder="DD"
+                value={dd}
+                onChange={(e) => handleDateChange('dd', e.target.value, 2, mmRef)}
+              />
+              <input
+                ref={mmRef}
+                className="tpl-field tpl-date-mm"
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                placeholder="MM"
+                value={mm}
+                onChange={(e) => handleDateChange('mm', e.target.value, 2, yyyyRef)}
+              />
+              <input
+                ref={yyyyRef}
+                className="tpl-field tpl-date-yyyy"
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="YYYY"
+                value={yyyy}
+                onChange={(e) => handleDateChange('yyyy', e.target.value, 4)}
+              />
+              <input
+                ref={datePickerRef}
+                className="tpl-date-picker-native"
+                type="date"
+                value={
+                  yyyy.length === 4 && mm.length === 2 && dd.length === 2
+                    ? `${yyyy}-${mm}-${dd}`
+                    : ''
+                }
+                onChange={(e) => {
+                  const m = e.target.value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+                  if (m) updateField('date', `${m[3]}${m[2]}${m[1]}`)
+                }}
+              />
+            </>
+          )
+        })()}
 
         {/* ΕΠΩΝΥΜΙΑ - Name */}
         <input

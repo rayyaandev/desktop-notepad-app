@@ -28,17 +28,17 @@ export function registerIpcHandlers(): void {
     return storage.searchClients(query)
   })
 
-  ipcMain.handle('export:pdf', async (_event, htmlContent: string) => {
+  ipcMain.handle('export:pdf', async (_event, htmlContent: string, fileName?: string) => {
     const result = await dialog.showSaveDialog({
       title: 'Export as PDF',
-      defaultPath: 'client-page.pdf',
+      defaultPath: fileName || 'client-page.pdf',
       filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
     })
 
     if (result.canceled || !result.filePath) return false
 
     const printWindow = new BrowserWindow({
-      width: 595, // A5 width in points at 72dpi
+      width: 595,
       height: 842,
       show: false,
       webPreferences: { offscreen: true }
@@ -48,13 +48,13 @@ export function registerIpcHandlers(): void {
       `data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`
     )
 
-    // Wait for content to render
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    // Wait for content and background image to render
+    await new Promise((resolve) => setTimeout(resolve, 800))
 
     const pdfData = await printWindow.webContents.printToPDF({
-      pageSize: 'A5',
+      pageSize: 'A4',
       printBackground: true,
-      margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 }
+      margins: { top: 0, bottom: 0, left: 0, right: 0 }
     })
 
     writeFileSync(result.filePath, pdfData)

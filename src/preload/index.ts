@@ -13,8 +13,8 @@ const api = {
 
   searchClients: (query: unknown) => ipcRenderer.invoke('clients:search', query),
 
-  exportPDF: (htmlContent: string): Promise<boolean> =>
-    ipcRenderer.invoke('export:pdf', htmlContent),
+  exportPDF: (htmlContent: string, fileName?: string): Promise<boolean> =>
+    ipcRenderer.invoke('export:pdf', htmlContent, fileName),
 
   createBackup: (): Promise<string | null> => ipcRenderer.invoke('backup:create'),
 

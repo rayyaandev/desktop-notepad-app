@@ -7,7 +7,7 @@ interface ClientNotebookAPI {
   saveClient(client: ClientPage): Promise<void>
   deleteClient(year: number, id: string): Promise<void>
   searchClients(query: SearchQuery): Promise<ClientSummary[]>
-  exportPDF(htmlContent: string): Promise<boolean>
+  exportPDF(htmlContent: string, fileName?: string): Promise<boolean>
   createBackup(): Promise<string | null>
   restoreBackup(): Promise<boolean>
   minimizeWindow(): void
