@@ -346,24 +346,46 @@ export default function DrawingCanvas({
     emitChange()
   }
 
-  const toolLabel = (t: Tool): string => {
+  const svgProps = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' } as const
+
+  const toolIcon = (t: Tool): React.ReactNode => {
+    const s = { stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
     switch (t) {
+      case 'pen':
+        return (<svg {...svgProps}><path d="M2.5 13.5l1-4L11 2l2 2-7.5 7.5-4 1z" {...s} /><path d="M9.5 3.5l2 2" {...s} /></svg>)
+      case 'eraser':
+        return (<svg {...svgProps}><path d="M6 13.5h7M3.5 10.5l6-6 3 3-6 6-3.5.5.5-3.5z" {...s} /></svg>)
       case 'text':
-        return 'Text'
+        return (<svg {...svgProps}><path d="M3 3h10M8 3v10M5.5 3v1M10.5 3v1" {...s} strokeWidth={2} /></svg>)
       case 'line':
-        return 'Line'
+        return (<svg {...svgProps}><line x1="3" y1="13" x2="13" y2="3" {...s} /></svg>)
       case 'curve':
-        return 'Curve'
+        return (<svg {...svgProps}><path d="M3 12 Q8 2 13 12" {...s} fill="none" /></svg>)
       case 'rectangle':
-        return 'Rect'
+        return (<svg {...svgProps}><rect x="2.5" y="3.5" width="11" height="9" rx="0" {...s} /></svg>)
       case 'polygon':
-        return 'Polygon'
+        return (<svg {...svgProps}><path d="M8 2l5.5 4-2 5.5h-7L2.5 6z" {...s} /></svg>)
       case 'ellipse':
-        return 'Ellipse'
+        return (<svg {...svgProps}><ellipse cx="8" cy="8" rx="5.5" ry="4" {...s} /></svg>)
       case 'rounded-rectangle':
-        return 'R.Rect'
+        return (<svg {...svgProps}><rect x="2.5" y="3.5" width="11" height="9" rx="2.5" {...s} /></svg>)
       default:
-        return t
+        return null
+    }
+  }
+
+  const toolTitle = (t: Tool): string => {
+    switch (t) {
+      case 'text': return 'Text'
+      case 'line': return 'Line'
+      case 'curve': return 'Curve'
+      case 'rectangle': return 'Rectangle'
+      case 'polygon': return 'Polygon'
+      case 'ellipse': return 'Ellipse'
+      case 'rounded-rectangle': return 'Rounded Rectangle'
+      case 'pen': return 'Pen'
+      case 'eraser': return 'Eraser'
+      default: return t
     }
   }
 
@@ -376,14 +398,14 @@ export default function DrawingCanvas({
             onClick={() => setTool('pen')}
             title="Pen"
           >
-            Pen
+            {toolIcon('pen')}
           </button>
           <button
             className={`tool-btn ${tool === 'eraser' ? 'active' : ''}`}
             onClick={() => setTool('eraser')}
             title="Eraser"
           >
-            Eraser
+            {toolIcon('eraser')}
           </button>
         </div>
 
@@ -393,9 +415,9 @@ export default function DrawingCanvas({
               key={t}
               className={`tool-btn ${tool === t ? 'active' : ''}`}
               onClick={() => setTool(t)}
-              title={toolLabel(t)}
+              title={toolTitle(t)}
             >
-              {toolLabel(t)}
+              {toolIcon(t)}
             </button>
           ))}
         </div>
@@ -430,10 +452,10 @@ export default function DrawingCanvas({
 
         <div className="toolbar-group">
           <button className="tool-btn" onClick={handleUndo} title="Undo">
-            Undo
+            <svg {...svgProps}><path d="M3 7l4-4M3 7h7a4 4 0 0 1 0 8H8" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
           </button>
           <button className="tool-btn" onClick={handleClear} title="Clear All">
-            Clear
+            <svg {...svgProps}><line x1="4" y1="4" x2="12" y2="12" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" /><line x1="12" y1="4" x2="4" y2="12" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" /></svg>
           </button>
         </div>
       </div>

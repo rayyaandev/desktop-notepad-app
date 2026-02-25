@@ -123,8 +123,8 @@ function buildPdfHtml(client: ClientPage, templateBase64: string): string {
   /* Drawing */
   .drawing {
     position: absolute;
-    top: 70%; left: 6%; width: 88%; height: 19%;
-    object-fit: contain;
+    top: 70%; left: 5%; width: 89%; height: 28%;
+    object-fit: fill;
   }
 </style></head><body>
 <div class="page">

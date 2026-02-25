@@ -699,7 +699,7 @@ body {
 }
 
 .tool-btn {
-  padding: 2px 8px;
+  padding: 4px;
   border: 1px solid var(--color-border);
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.9);
@@ -707,6 +707,9 @@ body {
   font-size: 11px;
   cursor: pointer;
   transition: all 0.1s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .tool-btn:hover {
