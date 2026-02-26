@@ -20,7 +20,6 @@ const COLORS = ['#000000', '#1a56db', '#dc2626', '#16a34a']
 const SIZES = [2, 4, 6, 10]
 
 const SHAPE_TOOLS: Tool[] = [
-  'text',
   'line',
   'curve',
   'rectangle',
@@ -39,6 +38,7 @@ export default function DrawingCanvas({
 }: DrawingCanvasProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const textInputRef = useRef<HTMLInputElement>(null)
   const isDrawing = useRef(false)
   const lastPoint = useRef<{ x: number; y: number } | null>(null)
   const startPoint = useRef<{ x: number; y: number } | null>(null)
@@ -48,6 +48,7 @@ export default function DrawingCanvas({
   const [color, setColor] = useState('#000000')
   const [size, setSize] = useState(2)
   const [tool, setTool] = useState<Tool>('pen')
+  const [textInput, setTextInput] = useState<{ x: number; y: number; value: string } | null>(null)
 
   const getCtx = useCallback((): CanvasRenderingContext2D | null => {
     return canvasRef.current?.getContext('2d') ?? null
@@ -199,6 +200,7 @@ export default function DrawingCanvas({
       img.onload = (): void => {
         const ctx = getCtx()
         if (ctx) {
+          ctx.globalCompositeOperation = 'source-over'
           ctx.drawImage(img, 0, 0)
         }
       }
@@ -220,11 +222,28 @@ export default function DrawingCanvas({
 
     const img = new Image()
     img.onload = (): void => {
+      ctx.globalCompositeOperation = 'source-over'
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(img, 0, 0)
     }
     img.src = initialData
   }, [initialData, getCtx])
+
+  const commitText = useCallback((): void => {
+    setTextInput((current) => {
+      if (!current || !current.value.trim()) return null
+      saveSnapshot()
+      const ctx = getCtx()
+      if (ctx) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.fillStyle = color
+        ctx.font = `${Math.max(size * 4, 14)}px sans-serif`
+        ctx.fillText(current.value, current.x, current.y)
+        emitChange()
+      }
+      return null
+    })
+  }, [color, size, getCtx, saveSnapshot, emitChange])
 
   const getPointerPos = (e: React.PointerEvent): { x: number; y: number } => {
     const canvas = canvasRef.current!
@@ -240,21 +259,13 @@ export default function DrawingCanvas({
     const canvas = canvasRef.current
     if (!canvas) return
 
-    // Text tool: prompt and draw immediately
+    // Text tool: show inline input at click position
     if (tool === 'text') {
+      // Commit any existing text input first
+      if (textInput) commitText()
       const pos = getPointerPos(e)
-      const text = window.prompt('Enter text:')
-      if (text) {
-        saveSnapshot()
-        const ctx = getCtx()
-        if (ctx) {
-          ctx.globalCompositeOperation = 'source-over'
-          ctx.fillStyle = color
-          ctx.font = `${Math.max(size * 4, 14)}px sans-serif`
-          ctx.fillText(text, pos.x, pos.y)
-          emitChange()
-        }
-      }
+      setTextInput({ x: pos.x, y: pos.y, value: '' })
+      setTimeout(() => textInputRef.current?.focus(), 0)
       return
     }
 
@@ -304,6 +315,9 @@ export default function DrawingCanvas({
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       ctx.stroke()
+
+      // Reset composite operation so it doesn't bleed into other canvas operations
+      ctx.globalCompositeOperation = 'source-over'
 
       lastPoint.current = pos
     }
@@ -410,6 +424,13 @@ export default function DrawingCanvas({
         </div>
 
         <div className="toolbar-group">
+          <button
+            className={`tool-btn ${tool === 'text' ? 'active' : ''}`}
+            onClick={() => setTool('text')}
+            title="Text"
+          >
+            {toolIcon('text')}
+          </button>
           {SHAPE_TOOLS.map((t) => (
             <button
               key={t}
@@ -460,7 +481,7 @@ export default function DrawingCanvas({
         </div>
       </div>
 
-      <div className="canvas-container" ref={containerRef}>
+      <div className="canvas-container" ref={containerRef} style={{ position: 'relative' }}>
         <canvas
           ref={canvasRef}
           className="drawing-canvas"
@@ -480,6 +501,34 @@ export default function DrawingCanvas({
                     : 'crosshair'
           }}
         />
+        {textInput && (
+          <input
+            ref={textInputRef}
+            type="text"
+            value={textInput.value}
+            onChange={(e) => setTextInput((prev) => prev ? { ...prev, value: e.target.value } : null)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitText()
+              if (e.key === 'Escape') setTextInput(null)
+            }}
+            onBlur={() => commitText()}
+            style={{
+              position: 'absolute',
+              left: textInput.x,
+              top: textInput.y - Math.max(size * 4, 14),
+              fontSize: Math.max(size * 4, 14),
+              fontFamily: 'sans-serif',
+              color: color,
+              background: 'rgba(255,255,255,0.85)',
+              border: '1px dashed #999',
+              borderRadius: 2,
+              outline: 'none',
+              padding: '1px 4px',
+              minWidth: 60,
+              zIndex: 10
+            }}
+          />
+        )}
       </div>
     </div>
   )
